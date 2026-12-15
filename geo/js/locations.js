@@ -411,7 +411,8 @@ function shuffle(arr) {
 
 export function buildStreetViewUrl(loc) {
   const heading = Number.isFinite(Number(loc.heading)) ? Number(loc.heading) : 0;
-  return `https://maps.google.com/maps?layer=c&cbll=${loc.lat},${loc.lng}&cbp=12,${heading},0,0,0&output=svembed`;
+  const panoParam = loc.panoId ? `&panoid=${encodeURIComponent(loc.panoId)}` : '';
+  return `https://maps.google.com/maps?layer=c&cbll=${loc.lat},${loc.lng}${panoParam}&cbp=12,${heading},0,0,0&output=svembed`;
 }
 
 export function getPackLocations(packId = 'world') {
