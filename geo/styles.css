@@ -456,17 +456,20 @@ body.mode-tv {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-width: 210px;
+  min-width: 185px;
+  flex-shrink: 0;
 }
 
 .tv-timer-num {
   font-family: var(--font-mono);
-  font-size: 1.22rem;
+  font-size: 1.2rem;
   font-weight: 700;
   color: var(--parchment);
   min-width: 56px;
   text-align: right;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .tv-timer-num.urgent {
@@ -474,11 +477,12 @@ body.mode-tv {
 }
 
 .tv-timer-track {
-  width: 145px;
+  width: 112px;
   height: 9px;
   border-radius: 999px;
   background: rgba(246, 240, 227, 0.12);
   overflow: hidden;
+  flex-shrink: 0;
 }
 
 .tv-timer-fill {
@@ -560,27 +564,27 @@ body.mode-tv {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 360px 1fr;
-  gap: 20px;
-  padding: 20px 24px 22px;
+  grid-template-columns: 330px 1fr;
+  gap: 16px;
+  padding: 14px 20px 16px;
   max-width: 1480px;
   width: 100%;
   margin: 0 auto;
 }
 
 .tv-join-card {
-  padding: 22px;
+  padding: 18px 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
   text-align: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .tv-qr-box {
   background: #FFFFFF;
-  padding: 12px;
+  padding: 10px;
   border-radius: 16px;
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
   display: flex;
@@ -589,8 +593,8 @@ body.mode-tv {
 }
 
 .tv-qr-box svg {
-  width: 185px;
-  height: 185px;
+  width: 174px;
+  height: 174px;
   display: block;
 }
 
@@ -604,7 +608,7 @@ body.mode-tv {
 
 .tv-code-big {
   font-family: var(--font-mono);
-  font-size: 3.1rem;
+  font-size: 2.9rem;
   font-weight: 700;
   letter-spacing: 0.16em;
   color: var(--brass-bright);
@@ -614,7 +618,7 @@ body.mode-tv {
 
 .tv-url-text {
   font-family: var(--font-mono);
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   color: var(--parchment);
   background: rgba(246, 240, 227, 0.08);
   padding: 6px 12px;
@@ -625,15 +629,16 @@ body.mode-tv {
 .tv-lobby-right {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   min-height: 0;
 }
 
 .tv-roster-panel {
-  padding: 18px 22px;
+  padding: 12px 18px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
+  flex-shrink: 0;
 }
 
 .tv-panel-head {
@@ -646,7 +651,7 @@ body.mode-tv {
 .tv-panel-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.22rem;
+  font-size: 1.15rem;
   font-weight: 700;
   color: var(--parchment);
 }
@@ -654,19 +659,19 @@ body.mode-tv {
 .tv-slots-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
 }
 
 .tv-player-slot {
   position: relative;
-  border-radius: 15px;
-  padding: 14px 10px 12px;
+  border-radius: 14px;
+  padding: 10px 8px;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 8px;
-  min-height: 128px;
+  gap: 5px;
+  min-height: 98px;
   justify-content: center;
 }
 
@@ -683,7 +688,7 @@ body.mode-tv {
 
 .tv-slot-name {
   font-weight: 700;
-  font-size: 0.94rem;
+  font-size: 0.88rem;
   color: var(--parchment);
   max-width: 100%;
   overflow: hidden;
@@ -692,7 +697,7 @@ body.mode-tv {
 }
 
 .tv-slot-role {
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -701,15 +706,15 @@ body.mode-tv {
 
 .tv-slot-kick {
   position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 22px;
-  height: 22px;
+  top: 5px;
+  right: 5px;
+  width: 20px;
+  height: 20px;
   border-radius: 999px;
   border: none;
   background: rgba(217, 78, 59, 0.2);
   color: #FCA5A5;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 800;
   display: inline-flex;
   align-items: center;
@@ -724,70 +729,158 @@ body.mode-tv {
 .tv-settings-panel {
   flex: 1;
   min-height: 0;
-  padding: 18px 22px;
+  padding: 14px 18px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 14px;
+  gap: 10px;
+  overflow: hidden;
 }
 
 .tv-settings-grid {
+  flex: 1;
+  min-height: 0;
   display: grid;
-  grid-template-columns: 1.3fr 1fr;
-  gap: 18px;
+  grid-template-columns: 1.32fr 1fr;
+  gap: 16px;
+}
+
+.tv-pack-col {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 8px;
+}
+
+.tv-pack-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.tv-cat-pills {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.tv-cat-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(246, 240, 227, 0.16);
+  background: rgba(246, 240, 227, 0.05);
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+  transition: all 0.14s ease;
+}
+
+.tv-cat-pill.active {
+  background: rgba(216, 159, 60, 0.22);
+  border-color: var(--brass-bright);
+  color: var(--brass-bright);
+}
+
+.tv-pack-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.tv-pack-scroll::-webkit-scrollbar,
+.pack-modal-grid-wrap::-webkit-scrollbar {
+  width: 6px;
+}
+
+.tv-pack-scroll::-webkit-scrollbar-thumb,
+.pack-modal-grid-wrap::-webkit-scrollbar-thumb {
+  background: rgba(216, 159, 60, 0.35);
+  border-radius: 999px;
 }
 
 .tv-pack-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 7px;
 }
 
 .tv-pack-btn {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   text-align: left;
-  padding: 10px 12px;
+  padding: 8px 10px;
   border-radius: 12px;
   background: rgba(246, 240, 227, 0.06);
   border: 1px solid rgba(246, 240, 227, 0.14);
   color: var(--parchment);
+  min-width: 0;
   transition: all 0.15s ease;
 }
 
 .tv-pack-btn.active {
-  background: rgba(216, 159, 60, 0.18);
+  background: rgba(216, 159, 60, 0.2);
   border-color: var(--brass-bright);
+}
+
+.tv-pack-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.tv-pack-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
 }
 
 .tv-pack-name {
   font-weight: 700;
-  font-size: 0.88rem;
-  display: block;
+  font-size: 0.84rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tv-pack-count {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--brass-bright);
+  flex-shrink: 0;
 }
 
 .tv-pack-sub {
-  font-size: 0.72rem;
+  font-size: 0.71rem;
   color: var(--text-muted);
   display: block;
   margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .tv-config-col {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
+  min-height: 0;
 }
 
 .tv-config-group {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .tv-config-label {
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;
   color: var(--text-muted);
@@ -800,16 +893,23 @@ body.mode-tv {
   flex-wrap: wrap;
 }
 
+.tv-timer-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
 .tv-seg-btn {
   flex: 1;
-  min-width: 72px;
-  padding: 8px 10px;
+  min-width: 68px;
+  padding: 7px 9px;
   border-radius: 10px;
   background: rgba(246, 240, 227, 0.06);
   border: 1px solid rgba(246, 240, 227, 0.14);
   color: var(--parchment);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .tv-seg-btn.active {
@@ -823,14 +923,96 @@ body.mode-tv {
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding-top: 10px;
+  padding-top: 8px;
   border-top: 1px solid rgba(246, 240, 227, 0.1);
+  flex-shrink: 0;
 }
 
 .tv-lobby-hint {
   color: var(--text-muted);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.tv-timer-num.unlimited {
+  color: var(--brass-bright);
+  min-width: 104px;
+  font-size: 0.96rem;
+  white-space: nowrap;
+}
+
+.tv-timer-fill.unlimited {
+  background: linear-gradient(90deg, #10B981 0%, var(--brass-bright) 100%);
+}
+
+/* ==================== Pack Atlas Modal ==================== */
+
+.pack-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  background: rgba(6, 15, 20, 0.84);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.pack-modal {
+  width: 100%;
+  max-width: 1120px;
+  height: min(86dvh, 700px);
+  display: flex;
+  flex-direction: column;
+  padding: 20px 24px;
+  gap: 14px;
+}
+
+.pack-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.pack-modal-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.pack-search-input {
+  width: 260px;
+  padding: 8px 13px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(246, 240, 227, 0.22);
+  background: rgba(11, 25, 32, 0.8);
+  color: var(--parchment);
   font-size: 0.88rem;
   font-weight: 600;
+  outline: none;
+}
+
+.pack-search-input:focus {
+  border-color: var(--brass-bright);
+}
+
+.pack-modal-grid-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.pack-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
 }
 
 /* ==================== Street View Stage (Spoiler Clipping!) ==================== */
@@ -1329,6 +1511,10 @@ body.mode-player {
 .player-timer-badge.urgent {
   background: rgba(217, 78, 59, 0.28);
   color: #FCA5A5;
+}
+
+.player-timer-badge.unlimited {
+  color: var(--brass-bright);
 }
 
 .player-view-tabs {

@@ -8,7 +8,7 @@ export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 5;
 export const CLOSEST_BONUS = 500;
 export const ROUND_OPTIONS = [5, 8, 10];
-export const TIMER_OPTIONS = [60, 120, 180];
+export const TIMER_OPTIONS = [60, 120, 180, 300, 600, 0];
 export const SCORING_MODES = ['points', 'closest'];
 
 const BOT_PROFILES = [
@@ -75,6 +75,7 @@ export class GameEngine {
     this.history = [];
     this.podiumData = null;
 
+    this.roundStartedAt = 0;
     this.phaseDeadline = 0;
     this.phaseDurationMs = 0;
 
@@ -285,8 +286,12 @@ export class GameEngine {
     this.roundDrafts = new Map();
     this.roundGuesses = new Map();
 
-    const durationMs = this.settings.roundSec * 1000;
-    this._setPhaseTimer(durationMs, () => this._finishPlayingRound());
+    this.roundStartedAt = Date.now();
+    const durationMs = this.settings.roundSec > 0 ? this.settings.roundSec * 1000 : 0;
+    this._setPhaseTimer(
+      durationMs,
+      durationMs > 0 ? () => this._finishPlayingRound() : null
+    );
     this._scheduleBots();
 
     AudioFX.roundStart();
@@ -297,7 +302,8 @@ export class GameEngine {
   _scheduleBots() {
     if (!this.currentLocation) return;
     const bots = this.players.filter((p) => p.isBot);
-    const maxDelaySec = Math.max(6, Math.min(45, this.settings.roundSec - 5));
+    const effectiveSec = this.settings.roundSec > 0 ? this.settings.roundSec : 120;
+    const maxDelaySec = Math.max(6, Math.min(45, effectiveSec - 5));
     const minDelaySec = Math.min(15, Math.max(3, Math.floor(maxDelaySec * 0.35)));
 
     bots.forEach((bot, idx) => {
@@ -305,7 +311,7 @@ export class GameEngine {
         minDelaySec +
         Math.random() * Math.max(2, maxDelaySec - minDelaySec) +
         idx * 1.4;
-      const delayMs = Math.min((this.settings.roundSec - 2) * 1000, Math.round(delaySec * 1000));
+      const delayMs = Math.min((effectiveSec - 2) * 1000, Math.round(delaySec * 1000));
       const timer = setTimeout(() => {
         if (this.phase !== 'playing' || !this.currentLocation) return;
         const guess = generateBotGuess(
@@ -317,7 +323,7 @@ export class GameEngine {
           lat: guess.lat,
           lng: guess.lng,
           lockedAtMs: Date.now(),
-          elapsedSec: Math.max(1, Math.round((this.phaseDurationMs - this.remainingMs) / 1000))
+          elapsedSec: Math.max(1, Math.round((Date.now() - this.roundStartedAt) / 1000))
         });
         this._emitAndSync();
         this._checkAllLockedIn();
@@ -369,7 +375,7 @@ export class GameEngine {
           lat: draft.lat,
           lng: draft.lng,
           lockedAtMs: Date.now(),
-          elapsedSec: this.settings.roundSec,
+          elapsedSec: Math.max(0, Math.round((Date.now() - this.roundStartedAt) / 1000)),
           autoSubmitted: true
         });
       }
@@ -704,7 +710,7 @@ export class GameEngine {
         lat: pos.lat,
         lng: pos.lng,
         lockedAtMs: Date.now(),
-        elapsedSec: Math.max(0, Math.round((this.phaseDurationMs - this.remainingMs) / 1000))
+        elapsedSec: Math.max(0, Math.round((Date.now() - this.roundStartedAt) / 1000))
       });
       AudioFX.lockIn();
       this._sendPrivateState(player);

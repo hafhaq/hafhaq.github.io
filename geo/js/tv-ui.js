@@ -3,7 +3,7 @@ import { renderAvatarBadge, getPlayerColor } from './avatars.js';
 import { AudioFX } from './audio.js';
 import { HostTransport, generateRoomCode } from './net.js';
 import { formatDistance, unwrapLngNear, greatCirclePath } from './geo-math.js';
-import { PACKS } from './locations.js';
+import { PACKS, PACK_CATEGORIES, getPackCount } from './locations.js';
 import {
   GameEngine,
   MIN_PLAYERS,
@@ -88,6 +88,11 @@ export class TVController {
     this.brokerIndex = 0;
     this.state = null;
 
+    this.packCategory = 'all';
+    this.packModalOpen = false;
+    this.packSearchQuery = '';
+    this._packScrollTop = 0;
+
     this.renderedViewKey = '';
     this.lastPhaseId = '';
     this.deadlineMs = 0;
@@ -121,6 +126,11 @@ export class TVController {
     });
 
     this._onKeyDown = (e) => {
+      if (e.key === 'Escape' && this.packModalOpen) {
+        this.packModalOpen = false;
+        this.render();
+        return;
+      }
       if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
       if (e.code === 'Space' || e.code === 'Enter') {
         if (this.state?.phase === 'reveal' || this.state?.phase === 'podium') {
@@ -196,6 +206,7 @@ export class TVController {
   _startTimerLoop() {
     if (this._timerLoop) clearInterval(this._timerLoop);
     this._timerLoop = setInterval(() => {
+      if (!this.state || this.state.settings?.roundSec === 0) return;
       const fill = document.getElementById('tv-timer-fill');
       const num = document.getElementById('tv-timer-num');
       if (!fill || !num || !this.deadlineMs || !this.durationMs) return;
@@ -272,12 +283,15 @@ export class TVController {
         ? 'Grand Expedition Podium'
         : `Round ${s.roundNum} of ${s.totalRounds}`;
 
+    const isUnlimited = s.settings?.roundSec === 0;
     const timerBlock =
       s.phase === 'playing'
         ? `
           <div class="tv-timer-wrap">
-            <span class="tv-timer-num" id="tv-timer-num">${formatClock(Math.ceil((s.remainingMs || 0) / 1000))}</span>
-            <div class="tv-timer-track"><div class="tv-timer-fill" id="tv-timer-fill"></div></div>
+            <span class="tv-timer-num ${isUnlimited ? 'unlimited' : ''}" id="tv-timer-num">${
+              isUnlimited ? '∞ No Limit' : formatClock(Math.ceil((s.remainingMs || 0) / 1000))
+            }</span>
+            <div class="tv-timer-track"><div class="tv-timer-fill ${isUnlimited ? 'unlimited' : ''}" id="tv-timer-fill"></div></div>
           </div>
           <div class="tv-lock-strip" id="tv-lock-strip">
             ${this._renderLockPillsHtml(s.players)}
@@ -475,7 +489,39 @@ export class TVController {
     this._renderLobbyScreen(s);
   }
 
+  _filterPacks(category = 'all', query = '') {
+    const q = String(query || '').trim().toLowerCase();
+    return PACKS.filter((pk) => {
+      if (category !== 'all' && pk.category !== category) return false;
+      if (!q) return true;
+      return (
+        pk.name.toLowerCase().includes(q) ||
+        pk.subtitle.toLowerCase().includes(q) ||
+        pk.id.toLowerCase().includes(q)
+      );
+    });
+  }
+
+  _renderPackCardHtml(pk, activeId) {
+    const count = getPackCount(pk.id);
+    return `
+      <button type="button" class="tv-pack-btn ${activeId === pk.id ? 'active' : ''}" data-pack-id="${esc(pk.id)}">
+        <span style="font-size:1.3rem;line-height:1;flex-shrink:0;">${pk.icon}</span>
+        <span class="tv-pack-body">
+          <span class="tv-pack-top">
+            <span class="tv-pack-name">${esc(pk.name)}</span>
+            <span class="tv-pack-count">${count}</span>
+          </span>
+          <span class="tv-pack-sub">${esc(pk.subtitle)}</span>
+        </span>
+      </button>
+    `;
+  }
+
   _renderLobbyScreen(s) {
+    const prevScroll = document.getElementById('tv-pack-scroll');
+    if (prevScroll) this._packScrollTop = prevScroll.scrollTop;
+
     const { fullBase, shortHost } = getBaseUrls();
     const joinUrl = `${fullBase}?room=${s.roomCode}&b=${this.brokerIndex}`;
     const qrSvg = buildQrSvg(joinUrl);
@@ -491,7 +537,7 @@ export class TVController {
         slots.push(`
           <div class="tv-player-slot filled anim-pop" style="border-color:${col.hex}66;">
             <button class="tv-slot-kick" data-kick-id="${esc(p.id)}" title="Remove ${esc(p.name)}">×</button>
-            ${renderAvatarBadge(p, 'lg')}
+            ${renderAvatarBadge(p, 'md')}
             <div class="tv-slot-name">${esc(p.name)}</div>
             <div class="tv-slot-role" style="color:${col.light};">${esc(role)}</div>
           </div>
@@ -499,16 +545,92 @@ export class TVController {
       } else {
         slots.push(`
           <div class="tv-player-slot empty">
-            <div style="font-size:1.5rem;opacity:0.45;">📍</div>
-            <div style="font-size:0.82rem;font-weight:700;">Slot ${i + 1}</div>
-            <div style="font-size:0.74rem;opacity:0.72;">Scan QR to join</div>
+            <div style="font-size:1.35rem;opacity:0.45;">📍</div>
+            <div style="font-size:0.8rem;font-weight:700;">Slot ${i + 1}</div>
+            <div style="font-size:0.72rem;opacity:0.72;">Scan QR to join</div>
           </div>
         `);
       }
     }
 
-    const roundLabel = (r) => (r === 5 ? '5 (~12m)' : r === 8 ? '8 (~20m)' : '10 (~25m)');
-    const timerLabel = (sec) => (sec === 60 ? '1:00' : sec === 120 ? '2:00' : '3:00');
+    const roundLabel = (r) => {
+      if (s.settings.roundSec === 0) return `${r} Rounds`;
+      if (s.settings.roundSec === 120) return `${r} (~${r === 5 ? 12 : r === 8 ? 20 : 25}m)`;
+      const estMin = Math.round(r * ((s.settings.roundSec / 60) * 0.85 + 0.5));
+      return `${r} (~${estMin}m)`;
+    };
+    const timerLabel = (sec) => {
+      if (sec === 0) return '∞ Unlimited';
+      if (sec === 60) return '1:00';
+      if (sec === 120) return '2:00';
+      if (sec === 180) return '3:00';
+      if (sec === 300) return '5:00';
+      if (sec === 600) return '10:00';
+      return `${Math.round(sec / 60)}:00`;
+    };
+
+    const shortCatLabel = (cat) => {
+      if (cat.id === 'all') return 'All';
+      if (cat.id === 'global') return 'Global';
+      if (cat.id === 'themes') return 'Themes';
+      return cat.label;
+    };
+
+    const activePack = PACKS.find((pk) => pk.id === s.settings.packId) || PACKS[0];
+    const inlinePacks = this._filterPacks(this.packCategory, '');
+    const modalPacks = this._filterPacks(this.packCategory, this.packSearchQuery);
+
+    const catCounts = new Map([['all', PACKS.length]]);
+    for (const pk of PACKS) {
+      catCounts.set(pk.category, (catCounts.get(pk.category) || 0) + 1);
+    }
+
+    const modalHtml = this.packModalOpen
+      ? `
+        <div class="pack-modal-backdrop" id="tv-pack-modal">
+          <div class="atlas-panel pack-modal anim-pop" role="dialog" aria-modal="true" aria-label="Destination Pack Atlas">
+            <div class="pack-modal-head">
+              <div>
+                <h2 class="tv-panel-title" style="font-size:1.35rem;">Destination Pack Atlas (${PACKS.length} Packs)</h2>
+                <div style="font-size:0.84rem;color:var(--text-muted);">
+                  Selected: ${activePack.icon} <strong style="color:var(--parchment);">${esc(activePack.name)}</strong> (${getPackCount(activePack.id)} locations)
+                </div>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" id="tv-close-pack-modal-btn">✕ Close (Esc)</button>
+            </div>
+
+            <div class="pack-modal-controls">
+              <div class="tv-cat-pills">
+                ${PACK_CATEGORIES.map(
+                  (cat) => `
+                  <button type="button" class="tv-cat-pill ${this.packCategory === cat.id ? 'active' : ''}" data-cat-id="${esc(cat.id)}">
+                    ${esc(cat.label)} (${catCounts.get(cat.id) || 0})
+                  </button>
+                `
+                ).join('')}
+              </div>
+              <input
+                type="search"
+                id="tv-pack-search"
+                class="pack-search-input"
+                placeholder="Search country, theme, region…"
+                value="${esc(this.packSearchQuery)}"
+              />
+            </div>
+
+            <div class="pack-modal-grid-wrap">
+              <div class="pack-modal-grid" id="tv-modal-pack-grid">
+                ${
+                  modalPacks.length > 0
+                    ? modalPacks.map((pk) => this._renderPackCardHtml(pk, s.settings.packId)).join('')
+                    : `<div style="grid-column:1/-1;text-align:center;padding:36px;color:var(--text-muted);">No packs match "${esc(this.packSearchQuery)}".</div>`
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+      `
+      : '';
 
     this.root.innerHTML = `
       <div class="tv-shell">
@@ -517,8 +639,8 @@ export class TVController {
           <div class="tv-lobby">
             <section class="atlas-panel tv-join-card">
               <div>
-                <h1 style="margin:0 0 4px;font-family:var(--font-display);font-size:1.45rem;">Join on Your Phone</h1>
-                <div style="color:var(--text-muted);font-size:0.86rem;">Scan the QR code or visit the link</div>
+                <h1 style="margin:0 0 4px;font-family:var(--font-display);font-size:1.4rem;">Join on Your Phone</h1>
+                <div style="color:var(--text-muted);font-size:0.84rem;">Scan the QR code or visit the link</div>
               </div>
               <div class="tv-qr-box">${qrSvg || '<div style="color:#141B1F;padding:24px;">QR Ready</div>'}</div>
               <div>
@@ -526,7 +648,7 @@ export class TVController {
                 <div class="tv-code-big">${esc(s.roomCode)}</div>
               </div>
               <div class="tv-url-text">${esc(shortHost)}</div>
-              <div style="font-size:0.78rem;color:var(--text-muted);line-height:1.4;">
+              <div style="font-size:0.76rem;color:var(--text-muted);line-height:1.38;">
                 Plug laptop into TV via HDMI · 2–5 Explorers · No app or account needed
               </div>
             </section>
@@ -551,20 +673,26 @@ export class TVController {
 
               <section class="atlas-panel tv-settings-panel">
                 <div class="tv-settings-grid">
-                  <div>
-                    <div class="tv-config-label" style="margin-bottom:8px;">Destination Pack</div>
-                    <div class="tv-pack-list">
-                      ${PACKS.map(
-                        (pk) => `
-                        <button class="tv-pack-btn ${s.settings.packId === pk.id ? 'active' : ''}" data-pack-id="${esc(pk.id)}">
-                          <span style="font-size:1.35rem;line-height:1;">${pk.icon}</span>
-                          <span>
-                            <span class="tv-pack-name">${esc(pk.name)}</span>
-                            <span class="tv-pack-sub">${esc(pk.subtitle)}</span>
-                          </span>
+                  <div class="tv-pack-col">
+                    <div class="tv-pack-toolbar">
+                      <span class="tv-config-label">Destination Pack (${PACKS.length}) · ${activePack.icon} ${esc(activePack.name)}</span>
+                      <button type="button" class="btn btn-ghost btn-xs" id="tv-open-pack-modal-btn">Browse All ${PACKS.length} ⊞</button>
+                    </div>
+
+                    <div class="tv-cat-pills">
+                      ${PACK_CATEGORIES.map(
+                        (cat) => `
+                        <button type="button" class="tv-cat-pill ${this.packCategory === cat.id ? 'active' : ''}" data-cat-id="${esc(cat.id)}">
+                          ${esc(shortCatLabel(cat))}
                         </button>
                       `
                       ).join('')}
+                    </div>
+
+                    <div class="tv-pack-scroll" id="tv-pack-scroll">
+                      <div class="tv-pack-list" id="tv-lobby-pack-list">
+                        ${inlinePacks.map((pk) => this._renderPackCardHtml(pk, s.settings.packId)).join('')}
+                      </div>
                     </div>
                   </div>
 
@@ -580,7 +708,7 @@ export class TVController {
 
                     <div class="tv-config-group">
                       <span class="tv-config-label">Round Timer</span>
-                      <div class="tv-seg-row">
+                      <div class="tv-timer-grid">
                         ${TIMER_OPTIONS.map(
                           (sec) => `<button class="tv-seg-btn ${s.settings.roundSec === sec ? 'active' : ''}" data-timer="${sec}">${timerLabel(sec)}</button>`
                         ).join('')}
@@ -617,11 +745,20 @@ export class TVController {
             </div>
           </div>
         </main>
+        ${modalHtml}
       </div>
     `;
 
-    this._wireHudActions();
+    const scrollEl = document.getElementById('tv-pack-scroll');
+    if (scrollEl && this._packScrollTop > 0) {
+      scrollEl.scrollTop = this._packScrollTop;
+    }
 
+    this._wireHudActions();
+    this._wireLobbyActions(s);
+  }
+
+  _wireLobbyActions(s) {
     document.getElementById('tv-add-bot-btn')?.addEventListener('click', () => {
       AudioFX.tap();
       this.engine.addBot();
@@ -636,12 +773,61 @@ export class TVController {
         this.engine.kickPlayer(btn.getAttribute('data-kick-id'));
       });
     });
-    document.querySelectorAll('[data-pack-id]').forEach((btn) => {
+
+    const wirePackButtons = (scope = document) => {
+      scope.querySelectorAll('[data-pack-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          AudioFX.tap();
+          const packId = btn.getAttribute('data-pack-id');
+          this.packModalOpen = false;
+          this.engine.setPack(packId);
+        });
+      });
+    };
+    wirePackButtons(document);
+
+    document.querySelectorAll('[data-cat-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         AudioFX.tap();
-        this.engine.setPack(btn.getAttribute('data-pack-id'));
+        this.packCategory = btn.getAttribute('data-cat-id') || 'all';
+        this._packScrollTop = 0;
+        this._renderLobbyScreen(this.state);
       });
     });
+
+    document.getElementById('tv-open-pack-modal-btn')?.addEventListener('click', () => {
+      AudioFX.tap();
+      this.packModalOpen = true;
+      this.packSearchQuery = '';
+      this._renderLobbyScreen(this.state);
+      setTimeout(() => document.getElementById('tv-pack-search')?.focus(), 40);
+    });
+
+    document.getElementById('tv-close-pack-modal-btn')?.addEventListener('click', () => {
+      AudioFX.tap();
+      this.packModalOpen = false;
+      this._renderLobbyScreen(this.state);
+    });
+
+    document.getElementById('tv-pack-modal')?.addEventListener('click', (e) => {
+      if (e.target && e.target.id === 'tv-pack-modal') {
+        this.packModalOpen = false;
+        this._renderLobbyScreen(this.state);
+      }
+    });
+
+    document.getElementById('tv-pack-search')?.addEventListener('input', (e) => {
+      this.packSearchQuery = e.target.value || '';
+      const grid = document.getElementById('tv-modal-pack-grid');
+      if (!grid) return;
+      const filtered = this._filterPacks(this.packCategory, this.packSearchQuery);
+      grid.innerHTML =
+        filtered.length > 0
+          ? filtered.map((pk) => this._renderPackCardHtml(pk, s.settings.packId)).join('')
+          : `<div style="grid-column:1/-1;text-align:center;padding:36px;color:var(--text-muted);">No packs match "${esc(this.packSearchQuery)}".</div>`;
+      wirePackButtons(grid);
+    });
+
     document.querySelectorAll('[data-rounds]').forEach((btn) => {
       btn.addEventListener('click', () => {
         AudioFX.tap();

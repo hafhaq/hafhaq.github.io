@@ -2,7 +2,7 @@
 import { AVATARS, PLAYER_COLORS, getPlayerColor, renderAvatarBadge } from './avatars.js';
 import { AudioFX } from './audio.js';
 import { formatDistance } from './geo-math.js';
-import { PACKS } from './locations.js';
+import { PACKS, getPackCount } from './locations.js';
 import {
   PlayerTransport,
   generateClientId,
@@ -138,7 +138,7 @@ export class PlayerController {
     if (this._timerLoop) clearInterval(this._timerLoop);
     this._timerLoop = setInterval(() => {
       const el = document.getElementById('p-timer-badge');
-      if (!el || !this.deadlineMs) return;
+      if (!el || !this.deadlineMs || this.state?.settings?.roundSec === 0) return;
       const sec = Math.ceil(Math.max(0, this.deadlineMs - Date.now()) / 1000);
       el.textContent = formatClock(sec);
       el.classList.toggle('urgent', sec <= 10 && sec > 0);
@@ -383,9 +383,12 @@ export class PlayerController {
         ? 'FINAL'
         : `R${s.roundNum}/${s.totalRounds}`;
 
+    const isUnlimited = s.settings?.roundSec === 0;
     const timerHtml =
       s.phase === 'playing'
-        ? `<span class="player-timer-badge" id="p-timer-badge">${formatClock(Math.ceil((s.remainingMs || 0) / 1000))}</span>`
+        ? `<span class="player-timer-badge ${isUnlimited ? 'unlimited' : ''}" id="p-timer-badge">${
+            isUnlimited ? '∞' : formatClock(Math.ceil((s.remainingMs || 0) / 1000))
+          }</span>`
         : '';
 
     const tabsHtml =
@@ -470,6 +473,7 @@ export class PlayerController {
     };
     const col = getPlayerColor(me.colorId);
     const pack = PACKS.find((pk) => pk.id === s.settings.packId) || PACKS[0];
+    const timerStr = s.settings.roundSec === 0 ? 'Unlimited timer' : `${s.settings.roundSec / 60} min timer`;
     const canStart = this.isVip && s.players.length >= 2;
 
     this.root.innerHTML = `
@@ -488,8 +492,8 @@ export class PlayerController {
             </div>
 
             <div style="padding:12px 14px;border-radius:14px;background:rgba(246,240,227,0.06);border:1px solid rgba(246,240,227,0.12);font-size:0.86rem;line-height:1.5;">
-              <div><strong>Pack:</strong> ${pack.icon} ${esc(pack.name)}</div>
-              <div><strong>Format:</strong> ${s.settings.totalRounds} Rounds · ${Math.round(s.settings.roundSec / 60)} min timer · ${
+              <div><strong>Pack:</strong> ${pack.icon} ${esc(pack.name)} (${getPackCount(pack.id)} spots)</div>
+              <div><strong>Format:</strong> ${s.settings.totalRounds} Rounds · ${esc(timerStr)} · ${
                 s.settings.scoringMode === 'closest' ? 'Closest Wins Round' : 'Points + 500 Closest'
               }</div>
               <div><strong>Phone View:</strong> ${s.settings.phoneStreetView ? 'Map + 360° Peek' : 'Map Only (Look at TV)'}</div>
