@@ -1,6 +1,6 @@
 // Host-authoritative multiplayer game engine for PINPOINT
 import { PLAYER_COLORS } from './avatars.js';
-import { AudioFX } from './audio.js';
+import { AudioFX } from './audio.js?v=2';
 import { normalizeLatLng, haversineKm, calculateScore } from './geo-math.js';
 import { PACKS, buildStreetViewUrl, getPackLocations, getPackMeta, pickRoundLocations } from './locations.js';
 
@@ -291,7 +291,7 @@ export class GameEngine {
     const durationMs = this.settings.roundSec > 0 ? this.settings.roundSec * 1000 : 0;
     this._setPhaseTimer(
       durationMs,
-      durationMs > 0 ? () => this._finishPlayingRound() : null
+      durationMs > 0 ? () => this._finishPlayingRound(true) : null
     );
     this._scheduleBots();
 
@@ -366,7 +366,7 @@ export class GameEngine {
     }
   }
 
-  _finishPlayingRound() {
+  _finishPlayingRound(timedOut = false) {
     if (this.phase !== 'playing' || !this.currentLocation) return;
     this._clearTimers();
     this.phaseDeadline = 0;
@@ -496,13 +496,33 @@ export class GameEngine {
     this.phase = 'reveal';
     this.phaseSerial += 1;
 
-    AudioFX.reveal();
-    if (closestPlayerIds.length > 0) {
-      setTimeout(() => AudioFX.closestWin(), 240);
-    }
-
     this._emitAndSync();
     this._pushPrivateStates();
+
+    try {
+      if (timedOut) {
+        if (typeof AudioFX.timeUp === 'function') {
+          AudioFX.timeUp();
+        } else {
+          AudioFX.tick?.(true);
+        }
+        setTimeout(() => {
+          try { AudioFX.reveal?.(); } catch (_) {}
+        }, 420);
+        if (closestPlayerIds.length > 0) {
+          setTimeout(() => {
+            try { AudioFX.closestWin?.(); } catch (_) {}
+          }, 660);
+        }
+      } else {
+        AudioFX.reveal?.();
+        if (closestPlayerIds.length > 0) {
+          setTimeout(() => {
+            try { AudioFX.closestWin?.(); } catch (_) {}
+          }, 240);
+        }
+      }
+    } catch (_) {}
   }
 
   nextRound() {

@@ -1,7 +1,7 @@
 // Entry Router for PINPOINT (Landing, TV Host, and Phone/Tablet Controller)
-import { AudioFX } from './audio.js';
-import { TVController } from './tv-ui.js';
-import { PlayerController } from './player-ui.js';
+import { AudioFX } from './audio.js?v=2';
+import { TVController } from './tv-ui.js?v=2';
+import { PlayerController } from './player-ui.js?v=2';
 
 const rootEl = document.getElementById('app');
 let activeController = null;

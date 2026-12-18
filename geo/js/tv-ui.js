@@ -1,6 +1,6 @@
 // TV Host Renderer for PINPOINT (16:9 Living Room Display)
 import { renderAvatarBadge, getPlayerColor } from './avatars.js';
-import { AudioFX } from './audio.js';
+import { AudioFX } from './audio.js?v=2';
 import { HostTransport, generateRoomCode } from './net.js';
 import { formatDistance, unwrapLngNear, greatCirclePath } from './geo-math.js';
 import {
@@ -17,7 +17,7 @@ import {
   MAX_PLAYERS,
   ROUND_OPTIONS,
   TIMER_OPTIONS
-} from './engine.js';
+} from './engine.js?v=2';
 
 function esc(str) {
   return String(str ?? '')
@@ -214,10 +214,12 @@ export class TVController {
   _startTimerLoop() {
     if (this._timerLoop) clearInterval(this._timerLoop);
     this._timerLoop = setInterval(() => {
-      if (!this.state || this.state.settings?.roundSec === 0) return;
+      if (!this.state || this.state.phase !== 'playing' || this.state.settings?.roundSec === 0) return;
       const fill = document.getElementById('tv-timer-fill');
       const num = document.getElementById('tv-timer-num');
       if (!fill || !num || !this.deadlineMs || !this.durationMs) return;
+      const wrap = fill.closest('.tv-timer-wrap');
+      const banner = document.getElementById('tv-urgent-banner');
       const rem = Math.max(0, this.deadlineMs - Date.now());
       const pct = Math.max(0, Math.min(100, (rem / this.durationMs) * 100));
       const sec = Math.ceil(rem / 1000);
@@ -225,13 +227,34 @@ export class TVController {
       fill.style.width = `${pct.toFixed(1)}%`;
       fill.classList.toggle('urgent', urgent);
       num.classList.toggle('urgent', urgent);
+      wrap?.classList.toggle('urgent', urgent);
       num.textContent = formatClock(sec);
 
-      if (sec <= 5 && sec > 0 && sec !== this.lastTickSec) {
-        this.lastTickSec = sec;
-        AudioFX.tick(sec <= 2);
+      if (banner) {
+        if (urgent) {
+          banner.classList.remove('hidden');
+          banner.classList.toggle('critical', sec <= 5);
+          banner.textContent = `⏰ ${sec} SECOND${sec === 1 ? '' : 'S'} LEFT — LOCK IN YOUR PIN!`;
+        } else {
+          banner.classList.add('hidden');
+          banner.classList.remove('critical');
+        }
       }
-    }, 150);
+
+      if (urgent && sec !== this.lastTickSec) {
+        this.lastTickSec = sec;
+        try {
+          if (sec === 10) {
+            if (typeof AudioFX.warningAlarm === 'function') AudioFX.warningAlarm();
+            else AudioFX.tick?.(true);
+          } else {
+            AudioFX.tick?.(sec <= 3);
+          }
+        } catch (_) {}
+      } else if (sec > 10) {
+        this.lastTickSec = -1;
+      }
+    }, 100);
   }
 
   _onState(snap) {
@@ -457,6 +480,7 @@ export class TVController {
                 referrerpolicy="no-referrer-when-downgrade"
                 title="360 Street View Panorama"
               ></iframe>
+              <div class="sv-urgent-banner hidden" id="tv-urgent-banner" role="alert" aria-live="assertive"></div>
               <div class="sv-floating-tip">🖱 Drag to look around 360° · Use arrows to move · Drop your pin on your phone</div>
             </div>
           </main>

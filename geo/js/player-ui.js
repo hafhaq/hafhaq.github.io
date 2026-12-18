@@ -1,6 +1,6 @@
 // Mobile Phone / Tablet Controller UI for PINPOINT
 import { AVATARS, PLAYER_COLORS, getPlayerColor, renderAvatarBadge } from './avatars.js';
-import { AudioFX } from './audio.js';
+import { AudioFX } from './audio.js?v=2';
 import { formatDistance } from './geo-math.js';
 import { PACKS, getPackCount, getPackMeta } from './locations.js';
 import {
@@ -77,6 +77,8 @@ export class PlayerController {
     this.priv = null;
 
     this.deadlineMs = 0;
+    this.lastTickSec = -1;
+    this.lastPhaseId = '';
     this.renderedViewKey = '';
     this.activeTab = 'map'; // 'map' | 'sv'
 
@@ -138,11 +140,35 @@ export class PlayerController {
     if (this._timerLoop) clearInterval(this._timerLoop);
     this._timerLoop = setInterval(() => {
       const el = document.getElementById('p-timer-badge');
-      if (!el || !this.deadlineMs || this.state?.settings?.roundSec === 0) return;
+      if (
+        !el ||
+        !this.deadlineMs ||
+        this.state?.phase !== 'playing' ||
+        this.state?.settings?.roundSec === 0
+      ) {
+        return;
+      }
       const sec = Math.ceil(Math.max(0, this.deadlineMs - Date.now()) / 1000);
+      const urgent = sec <= 10 && sec > 0;
       el.textContent = formatClock(sec);
-      el.classList.toggle('urgent', sec <= 10 && sec > 0);
-    }, 200);
+      el.classList.toggle('urgent', urgent);
+
+      if (urgent && sec !== this.lastTickSec) {
+        this.lastTickSec = sec;
+        try {
+          if (sec === 10) {
+            if (typeof AudioFX.warningAlarm === 'function') AudioFX.warningAlarm();
+            else AudioFX.tick?.(true);
+            navigator.vibrate?.([140, 70, 140]);
+          } else {
+            AudioFX.tick?.(sec <= 3);
+            if (sec <= 3) navigator.vibrate?.(60);
+          }
+        } catch (_) {}
+      } else if (sec > 10) {
+        this.lastTickSec = -1;
+      }
+    }, 100);
   }
 
   renderJoinScreen() {
@@ -358,6 +384,11 @@ export class PlayerController {
   _applySnapshot(snap) {
     this.state = snap;
     this.deadlineMs = snap.remainingMs > 0 ? Date.now() + snap.remainingMs : 0;
+    const phaseId = `${snap.phase}-${snap.roundNum}-${snap.phaseSerial || 0}`;
+    if (phaseId !== this.lastPhaseId) {
+      this.lastPhaseId = phaseId;
+      this.lastTickSec = -1;
+    }
     const me = snap.players?.find((p) => p.id === this.playerId);
     if (me) {
       this.isVip = Boolean(me.isVip);
