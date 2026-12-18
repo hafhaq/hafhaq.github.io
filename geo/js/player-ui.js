@@ -2,7 +2,7 @@
 import { AVATARS, PLAYER_COLORS, getPlayerColor, renderAvatarBadge } from './avatars.js';
 import { AudioFX } from './audio.js';
 import { formatDistance } from './geo-math.js';
-import { PACKS, getPackCount } from './locations.js';
+import { PACKS, getPackCount, getPackMeta } from './locations.js';
 import {
   PlayerTransport,
   generateClientId,
@@ -492,7 +492,7 @@ export class PlayerController {
             </div>
 
             <div style="padding:12px 14px;border-radius:14px;background:rgba(246,240,227,0.06);border:1px solid rgba(246,240,227,0.12);font-size:0.86rem;line-height:1.5;">
-              <div><strong>Pack:</strong> ${pack.icon} ${esc(pack.name)} (${getPackCount(pack.id)} spots)</div>
+              <div><strong>Pack:</strong> ${pack.pool === 'gta' ? '🍁 GTA · ' : ''}${pack.icon} ${esc(pack.name)} (${getPackCount(pack.id)} spots)</div>
               <div><strong>Format:</strong> ${s.settings.totalRounds} Rounds · ${esc(timerStr)} · ${
                 s.settings.scoringMode === 'closest' ? 'Closest Wins Round' : 'Points + 500 Closest'
               }</div>
@@ -547,13 +547,14 @@ export class PlayerController {
 
   _renderPlayingScreen(s) {
     const hasSv = Boolean(s.location?.svUrl);
+    const mapView = getPackMeta(s.settings?.packId)?.mapView || { center: [20, 0], zoom: 2, resetLabel: '🌍 World' };
     this.root.innerHTML = `
       <div class="player-shell">
         ${this._renderHeader(s)}
         <div class="player-map-stage">
           <div id="player-map-pane" class="player-pane active-pane">
             <div id="player-leaflet-map" class="leaflet-host"></div>
-            <button type="button" class="player-world-btn" id="p-world-zoom-btn">🌍 World</button>
+            <button type="button" class="player-world-btn" id="p-world-zoom-btn">${esc(mapView.resetLabel || '🌍 World')}</button>
             <div class="player-bottom-bar" id="p-bottom-bar"></div>
           </div>
           ${
@@ -636,9 +637,15 @@ export class PlayerController {
     const container = document.getElementById('player-leaflet-map');
     if (!L || !container) return;
 
-    const map = L.map(container, {
+    const mapView = getPackMeta(this.state?.settings?.packId)?.mapView || {
       center: [20, 0],
       zoom: 2,
+      resetLabel: '🌍 World'
+    };
+
+    const map = L.map(container, {
+      center: mapView.center,
+      zoom: mapView.zoom,
       minZoom: 1,
       maxZoom: 18,
       worldCopyJump: true,
@@ -697,7 +704,7 @@ export class PlayerController {
 
     document.getElementById('p-world-zoom-btn')?.addEventListener('click', () => {
       AudioFX.tap();
-      map.setView([20, 0], 2);
+      map.setView(mapView.center, mapView.zoom);
     });
 
     setTimeout(() => map.invalidateSize(), 60);
@@ -797,7 +804,7 @@ export class PlayerController {
 
             <div class="parchment-card reveal-loc-card">
               <h1 class="reveal-loc-place" style="font-size:1.15rem;">${esc(loc.flag)} ${esc(loc.name)}</h1>
-              <div class="reveal-loc-sub">${esc(loc.city)}, ${esc(loc.country)}</div>
+              <div class="reveal-loc-sub">${esc(loc.district ? `${loc.district}, ${loc.city}` : `${loc.city}, ${loc.country}`)}</div>
               <p class="reveal-loc-clue">${esc(loc.clue)}</p>
             </div>
 

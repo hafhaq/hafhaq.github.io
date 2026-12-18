@@ -51,10 +51,10 @@ export const AMERICAS_LOCATIONS = [
     country: 'United States',
     flag: '🇺🇸',
     region: 'North America',
-    lat: 42.37463,
-    lng: -71.11858,
+    lat: 42.37468,
+    lng: -71.11856,
     heading: 95,
-    panoId: '9hAra_dI12WDyeClFd7N-w',
+    panoId: 'UrPd1-r_cQKLpJID9u24zQ',
     clue: 'Red-brick Georgian Ivy League halls shaded by towering Massachusetts elms.',
     tags: ['streets', 'stadiums_universities']
   },

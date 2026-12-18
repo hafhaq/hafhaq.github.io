@@ -866,6 +866,75 @@ body.mode-tv {
   text-overflow: ellipsis;
 }
 
+.tv-pack-collection-card {
+  grid-column: 1 / -1;
+  background: linear-gradient(135deg, rgba(216, 159, 60, 0.16) 0%, rgba(16, 48, 59, 0.9) 100%);
+  border: 1.5px solid rgba(216, 159, 60, 0.48);
+  padding: 9px 12px;
+}
+
+.tv-pack-collection-card:hover {
+  border-color: var(--brass-bright);
+  background: linear-gradient(135deg, rgba(216, 159, 60, 0.24) 0%, rgba(16, 48, 59, 0.95) 100%);
+}
+
+.tv-pack-collection-card.active {
+  background: linear-gradient(135deg, rgba(216, 159, 60, 0.28) 0%, rgba(28, 68, 82, 0.96) 100%);
+  border-color: var(--brass-bright);
+  box-shadow: 0 0 0 1px rgba(240, 193, 96, 0.3);
+}
+
+.tv-pack-collection-badge {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #141B1F;
+  background: var(--brass-bright);
+  padding: 2px 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.tv-gta-subbar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.tv-gta-modal-subbar {
+  padding-top: 2px;
+}
+
+.tv-gta-sub-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(246, 240, 227, 0.16);
+  background: rgba(11, 25, 32, 0.55);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+
+.tv-gta-sub-pill:hover {
+  border-color: rgba(240, 193, 96, 0.45);
+  color: var(--parchment);
+}
+
+.tv-gta-sub-pill.active {
+  background: rgba(216, 159, 60, 0.22);
+  border-color: var(--brass-bright);
+  color: var(--brass-bright);
+}
+
+.tv-gta-back-pill {
+  background: rgba(246, 240, 227, 0.08);
+  color: var(--parchment);
+}
+
 .tv-config-col {
   display: flex;
   flex-direction: column;

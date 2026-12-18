@@ -3,7 +3,14 @@ import { renderAvatarBadge, getPlayerColor } from './avatars.js';
 import { AudioFX } from './audio.js';
 import { HostTransport, generateRoomCode } from './net.js';
 import { formatDistance, unwrapLngNear, greatCirclePath } from './geo-math.js';
-import { PACKS, PACK_CATEGORIES, getPackCount } from './locations.js';
+import {
+  PACKS,
+  PACK_CATEGORIES,
+  GTA_SUBCATEGORIES,
+  GTA_LOCATIONS,
+  getPackCount,
+  getPackMeta
+} from './locations.js';
 import {
   GameEngine,
   MIN_PLAYERS,
@@ -89,6 +96,7 @@ export class TVController {
     this.state = null;
 
     this.packCategory = 'all';
+    this.gtaSubCategory = 'all';
     this.packModalOpen = false;
     this.packSearchQuery = '';
     this._packScrollTop = 0;
@@ -489,15 +497,23 @@ export class TVController {
     this._renderLobbyScreen(s);
   }
 
-  _filterPacks(category = 'all', query = '') {
+  _filterPacks(category = 'all', query = '', gtaSub = 'all', { inlineLobby = false } = {}) {
     const q = String(query || '').trim().toLowerCase();
     return PACKS.filter((pk) => {
-      if (category !== 'all' && pk.category !== category) return false;
+      if (category === 'all') {
+        if (inlineLobby && !q && pk.category === 'gta') return false;
+      } else if (pk.category !== category) {
+        return false;
+      }
+      if (category === 'gta' && gtaSub && gtaSub !== 'all' && pk.gtaGroup !== gtaSub) {
+        return false;
+      }
       if (!q) return true;
       return (
         pk.name.toLowerCase().includes(q) ||
         pk.subtitle.toLowerCase().includes(q) ||
-        pk.id.toLowerCase().includes(q)
+        pk.id.toLowerCase().includes(q) ||
+        (pk.pool === 'gta' && 'greater toronto area gta canada'.includes(q))
       );
     });
   }
@@ -571,19 +587,65 @@ export class TVController {
 
     const shortCatLabel = (cat) => {
       if (cat.id === 'all') return 'All';
+      if (cat.id === 'gta') return '🍁 GTA';
       if (cat.id === 'global') return 'Global';
       if (cat.id === 'themes') return 'Themes';
       return cat.label;
     };
 
     const activePack = PACKS.find((pk) => pk.id === s.settings.packId) || PACKS[0];
-    const inlinePacks = this._filterPacks(this.packCategory, '');
-    const modalPacks = this._filterPacks(this.packCategory, this.packSearchQuery);
+    const gtaPacks = PACKS.filter((pk) => pk.category === 'gta');
+    const activeIsGta = activePack.category === 'gta';
+    const inlinePacks = this._filterPacks(this.packCategory, '', this.gtaSubCategory, {
+      inlineLobby: true
+    });
+    const modalPacks = this._filterPacks(this.packCategory, this.packSearchQuery, this.gtaSubCategory);
 
     const catCounts = new Map([['all', PACKS.length]]);
     for (const pk of PACKS) {
       catCounts.set(pk.category, (catCounts.get(pk.category) || 0) + 1);
     }
+
+    const gtaSubCounts = new Map([['all', gtaPacks.length]]);
+    for (const pk of gtaPacks) {
+      gtaSubCounts.set(pk.gtaGroup, (gtaSubCounts.get(pk.gtaGroup) || 0) + 1);
+    }
+
+    const gtaFolderCardHtml =
+      this.packCategory === 'all'
+        ? `
+          <button type="button" class="tv-pack-btn tv-pack-collection-card ${activeIsGta ? 'active' : ''}" id="tv-open-gta-folder-btn">
+            <span style="font-size:1.5rem;line-height:1;flex-shrink:0;">🍁</span>
+            <span class="tv-pack-body">
+              <span class="tv-pack-top">
+                <span class="tv-pack-name">Greater Toronto Area Destination Pack</span>
+                <span class="tv-pack-collection-badge">${gtaPacks.length} Packs ›</span>
+              </span>
+              <span class="tv-pack-sub">${
+                activeIsGta
+                  ? `Selected: ${activePack.icon} ${esc(activePack.name)} · Browse all ${gtaPacks.length} GTA packs`
+                  : `Toronto, Mississauga, Brampton, Markham, Vaughan, Oakville, Burlington & Durham (${GTA_LOCATIONS.length} spots)`
+              }</span>
+            </span>
+          </button>
+        `
+        : '';
+
+    const gtaSubbarHtml =
+      this.packCategory === 'gta'
+        ? `
+          <div class="tv-gta-subbar">
+            <button type="button" class="tv-gta-sub-pill tv-gta-back-pill" id="tv-gta-back-btn">← All</button>
+            ${GTA_SUBCATEGORIES.map(
+              (sub) => `
+              <button type="button" class="tv-gta-sub-pill ${this.gtaSubCategory === sub.id ? 'active' : ''}" data-gta-sub="${esc(sub.id)}">
+                ${esc(sub.label)} (${gtaSubCounts.get(sub.id) || 0})
+              </button>
+            `
+            ).join('')}
+          </div>
+        `
+        : '';
 
     const modalHtml = this.packModalOpen
       ? `
@@ -613,10 +675,26 @@ export class TVController {
                 type="search"
                 id="tv-pack-search"
                 class="pack-search-input"
-                placeholder="Search country, theme, region…"
+                placeholder="Search Toronto, Mississauga, country, theme…"
                 value="${esc(this.packSearchQuery)}"
               />
             </div>
+
+            ${
+              this.packCategory === 'gta'
+                ? `
+                  <div class="tv-gta-subbar tv-gta-modal-subbar">
+                    ${GTA_SUBCATEGORIES.map(
+                      (sub) => `
+                      <button type="button" class="tv-gta-sub-pill ${this.gtaSubCategory === sub.id ? 'active' : ''}" data-gta-sub="${esc(sub.id)}">
+                        ${esc(sub.label)} (${gtaSubCounts.get(sub.id) || 0})
+                      </button>
+                    `
+                    ).join('')}
+                  </div>
+                `
+                : ''
+            }
 
             <div class="pack-modal-grid-wrap">
               <div class="pack-modal-grid" id="tv-modal-pack-grid">
@@ -689,8 +767,11 @@ export class TVController {
                       ).join('')}
                     </div>
 
+                    ${gtaSubbarHtml}
+
                     <div class="tv-pack-scroll" id="tv-pack-scroll">
                       <div class="tv-pack-list" id="tv-lobby-pack-list">
+                        ${gtaFolderCardHtml}
                         ${inlinePacks.map((pk) => this._renderPackCardHtml(pk, s.settings.packId)).join('')}
                       </div>
                     </div>
@@ -786,10 +867,36 @@ export class TVController {
     };
     wirePackButtons(document);
 
+    document.getElementById('tv-open-gta-folder-btn')?.addEventListener('click', () => {
+      AudioFX.tap();
+      this.packCategory = 'gta';
+      this.gtaSubCategory = 'all';
+      this._packScrollTop = 0;
+      this._renderLobbyScreen(this.state);
+    });
+
+    document.getElementById('tv-gta-back-btn')?.addEventListener('click', () => {
+      AudioFX.tap();
+      this.packCategory = 'all';
+      this.gtaSubCategory = 'all';
+      this._packScrollTop = 0;
+      this._renderLobbyScreen(this.state);
+    });
+
+    document.querySelectorAll('[data-gta-sub]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        AudioFX.tap();
+        this.gtaSubCategory = btn.getAttribute('data-gta-sub') || 'all';
+        this._packScrollTop = 0;
+        this._renderLobbyScreen(this.state);
+      });
+    });
+
     document.querySelectorAll('[data-cat-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         AudioFX.tap();
         this.packCategory = btn.getAttribute('data-cat-id') || 'all';
+        if (this.packCategory !== 'gta') this.gtaSubCategory = 'all';
         this._packScrollTop = 0;
         this._renderLobbyScreen(this.state);
       });
@@ -820,7 +927,7 @@ export class TVController {
       this.packSearchQuery = e.target.value || '';
       const grid = document.getElementById('tv-modal-pack-grid');
       if (!grid) return;
-      const filtered = this._filterPacks(this.packCategory, this.packSearchQuery);
+      const filtered = this._filterPacks(this.packCategory, this.packSearchQuery, this.gtaSubCategory);
       grid.innerHTML =
         filtered.length > 0
           ? filtered.map((pk) => this._renderPackCardHtml(pk, s.settings.packId)).join('')
@@ -894,7 +1001,7 @@ export class TVController {
 
               <div class="parchment-card reveal-loc-card">
                 <h1 class="reveal-loc-place">${esc(loc.flag)} ${esc(loc.name)}</h1>
-                <div class="reveal-loc-sub">${esc(loc.city)}, ${esc(loc.country)} · ${esc(loc.region)}</div>
+                <div class="reveal-loc-sub">${esc(loc.district ? `${loc.district}, ${loc.city}` : `${loc.city}, ${loc.country}`)} · ${esc(loc.region)}</div>
                 <p class="reveal-loc-clue">${esc(loc.clue)}</p>
               </div>
 
@@ -1025,7 +1132,8 @@ export class TVController {
       })
     }).addTo(map);
 
-    targetMarker.bindTooltip(`🎯 ${esc(loc.name)}, ${esc(loc.country)}`, {
+    const isGta = getPackMeta(this.state?.settings?.packId)?.pool === 'gta';
+    targetMarker.bindTooltip(`🎯 ${esc(loc.name)}, ${esc(loc.district ? loc.city : loc.country)}`, {
       permanent: true,
       direction: 'bottom',
       offset: [0, 6],
@@ -1033,9 +1141,9 @@ export class TVController {
     });
 
     if (boundsPts.length > 1) {
-      map.fitBounds(L.latLngBounds(boundsPts), { padding: [64, 64], maxZoom: 11 });
+      map.fitBounds(L.latLngBounds(boundsPts), { padding: [64, 64], maxZoom: isGta ? 15 : 11 });
     } else {
-      map.setView([loc.lat, loc.lng], 6);
+      map.setView([loc.lat, loc.lng], isGta ? 13 : 6);
     }
     setTimeout(() => map.invalidateSize(), 60);
   }
@@ -1053,6 +1161,7 @@ export class TVController {
     const podiumOrder = [top3[1], top3[0], top3[2]].filter(Boolean);
     const podiumClass = (rank) => (rank === 1 ? 'podium-1' : rank === 2 ? 'podium-2' : 'podium-3');
     const medal = (rank) => (rank === 1 ? '🥇' : rank === 2 ? '🥈' : '🥉');
+    const activePack = getPackMeta(s.settings?.packId);
 
     this.root.innerHTML = `
       <div class="tv-shell">
@@ -1064,7 +1173,7 @@ export class TVController {
                 <div class="tv-panel-head">
                   <h1 class="tv-panel-title" style="font-size:1.5rem;">Expedition Champions</h1>
                   <span style="color:var(--brass-bright);font-size:0.86rem;font-weight:700;">
-                    ${s.totalRounds} Stops Around the World
+                    ${s.totalRounds} Stops · ${esc(activePack.name)}
                   </span>
                 </div>
 
@@ -1199,7 +1308,7 @@ export class TVController {
           iconAnchor: [14, 14]
         })
       }).addTo(map);
-      marker.bindTooltip(`${stop.roundNum}. ${esc(loc.flag)} ${esc(loc.name)}, ${esc(loc.country)}`, {
+      marker.bindTooltip(`${stop.roundNum}. ${esc(loc.flag)} ${esc(loc.name)}, ${esc(loc.district ? loc.city : loc.country)}`, {
         direction: 'top',
         className: 'pin-tooltip'
       });
@@ -1207,7 +1316,8 @@ export class TVController {
     }
 
     if (pts.length > 1) {
-      map.fitBounds(L.latLngBounds(pts), { padding: [36, 36], maxZoom: 6 });
+      const isGta = getPackMeta(this.state?.settings?.packId)?.pool === 'gta';
+      map.fitBounds(L.latLngBounds(pts), { padding: [36, 36], maxZoom: isGta ? 13 : 6 });
     }
     setTimeout(() => map.invalidateSize(), 60);
   }

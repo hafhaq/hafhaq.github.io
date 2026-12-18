@@ -450,7 +450,7 @@ export const EUROPE_LOCATIONS = [
     lat: 41.90076,
     lng: 12.48332,
     heading: 5,
-    panoId: 'SKtTBJCtsSr9lbORvnUCDA',
+    panoId: 'tz6ozbNKcLP8sLd3xkq6eQ',
     clue: 'Carved Baroque sea horses cascading into a turquoise coin-filled basin.',
     tags: ['landmarks', 'capitals', 'unesco', 'mediterranean']
   },
@@ -1054,9 +1054,9 @@ export const EUROPE_LOCATIONS = [
     flag: '🇦🇹',
     region: 'Europe',
     lat: 47.26855,
-    lng: 11.39333,
+    lng: 11.39335,
     heading: 355,
-    panoId: 'lgj0br3gam_jmb1-cVD0DQ',
+    panoId: '__SljyiBx-5AVNi_RBmfXg',
     clue: 'Pastel medieval arcades leading toward the snow-capped Nordkette peaks.',
     tags: ['streets', 'mountains_alpine', 'colorful_streets']
   },

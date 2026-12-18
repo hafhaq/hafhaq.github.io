@@ -2,7 +2,7 @@
 import { PLAYER_COLORS } from './avatars.js';
 import { AudioFX } from './audio.js';
 import { normalizeLatLng, haversineKm, calculateScore } from './geo-math.js';
-import { PACKS, buildStreetViewUrl, getPackLocations, pickRoundLocations } from './locations.js';
+import { PACKS, buildStreetViewUrl, getPackLocations, getPackMeta, pickRoundLocations } from './locations.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 5;
@@ -37,7 +37,8 @@ function randomGaussian() {
 }
 
 function generateBotGuess(targetLat, targetLng, skillKm) {
-  const spreadKm = Math.max(20, Math.abs(randomGaussian()) * skillKm);
+  const minSpread = Math.min(20, Math.max(0.15, skillKm * 0.12));
+  const spreadKm = Math.max(minSpread, Math.abs(randomGaussian()) * skillKm);
   const bearing = Math.random() * Math.PI * 2;
   const dLat = (spreadKm / 111.32) * Math.cos(bearing);
   const cosLat = Math.max(0.25, Math.cos((targetLat * Math.PI) / 180));
@@ -306,6 +307,9 @@ export class GameEngine {
     const maxDelaySec = Math.max(6, Math.min(45, effectiveSec - 5));
     const minDelaySec = Math.min(15, Math.max(3, Math.floor(maxDelaySec * 0.35)));
 
+    const packMeta = getPackMeta(this.settings.packId);
+    const scaleFactor = (packMeta?.scoreScaleKm || 1850) / 1850;
+
     bots.forEach((bot, idx) => {
       const delaySec =
         minDelaySec +
@@ -314,10 +318,11 @@ export class GameEngine {
       const delayMs = Math.min((effectiveSec - 2) * 1000, Math.round(delaySec * 1000));
       const timer = setTimeout(() => {
         if (this.phase !== 'playing' || !this.currentLocation) return;
+        const scaledSkillKm = Math.max(0.35, (bot.skillKm || 650) * scaleFactor);
         const guess = generateBotGuess(
           this.currentLocation.lat,
           this.currentLocation.lng,
-          bot.skillKm || 650
+          scaledSkillKm
         );
         this.roundGuesses.set(bot.id, {
           lat: guess.lat,
@@ -382,6 +387,10 @@ export class GameEngine {
     }
 
     const loc = this.currentLocation;
+    const packMeta = getPackMeta(this.settings.packId);
+    const scoreScaleKm = packMeta?.scoreScaleKm || 1850;
+    const perfectKm = packMeta?.perfectKm || 0.15;
+
     const rawResults = this.players.map((p) => {
       const guess = this.roundGuesses.get(p.id) || null;
       if (!guess) {
@@ -402,7 +411,7 @@ export class GameEngine {
         };
       }
       const distanceKm = haversineKm(loc.lat, loc.lng, guess.lat, guess.lng);
-      const basePoints = calculateScore(distanceKm);
+      const basePoints = calculateScore(distanceKm, scoreScaleKm, perfectKm);
       return {
         playerId: p.id,
         name: p.name,

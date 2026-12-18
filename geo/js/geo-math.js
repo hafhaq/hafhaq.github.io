@@ -29,10 +29,10 @@ export function haversineKm(lat1, lng1, lat2, lng2) {
   return 2 * EARTH_RADIUS_KM * Math.atan2(Math.sqrt(clamped), Math.sqrt(1 - clamped));
 }
 
-export function calculateScore(distanceKm) {
+export function calculateScore(distanceKm, scaleKm = 1850, perfectKm = 0.15) {
   if (!Number.isFinite(distanceKm) || distanceKm < 0) return 0;
-  if (distanceKm <= 0.15) return 5000;
-  return Math.max(0, Math.min(5000, Math.round(5000 * Math.exp(-distanceKm / 1850))));
+  if (distanceKm <= perfectKm) return 5000;
+  return Math.max(0, Math.min(5000, Math.round(5000 * Math.exp(-distanceKm / scaleKm))));
 }
 
 export function formatDistance(km) {
